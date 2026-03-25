@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Хэрэглэгч өөрийн мэдээллээ унших/засах
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if isAdmin();
+    }
+
+    // Бүтээгдэхүүн - бүгд унших, зөвхөн админ засах
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Ангилал - бүгд унших
+    match /categories/{catId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Захиалга - өөрийн захиалгыг нэмэх/унших, админ бүгдийг
+    match /orders/{orderId} {
+      allow create: if request.auth != null;
+      allow read: if request.auth != null &&
+        (request.auth.uid == resource.data.userId || isAdmin());
+      allow update: if isAdmin();
+    }
+
+    // Үнийн санал - хэн ч нэмэх, зөвхөн админ унших
+    match /quotes/{quoteId} {
+      allow create: if true;
+      allow read, update: if isAdmin();
+    }
+
+    // Админ шалгах функц
+    function isAdmin() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+  }
+}
